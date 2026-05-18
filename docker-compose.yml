@@ -1,0 +1,52 @@
+services:
+  db:
+    image: postgres:15
+    container_name: atividade2_db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: alunos_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./app/db/init.sql:/docker-entrypoint-initdb.d/init.sql
+    # verificaando se o banco esta pronto antes de iniciar os outros servicos
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d alunos_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build: .
+    container_name: atividade2_api
+    ports:
+      - "8001:8000"
+    environment:
+      - DATABASE_URL=postgresql://postgres:postgres@db:5432/alunos_db
+    volumes:
+      - .:/app
+    # só inicia apos o banco estar saudavel
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: always
+
+  tests:
+    build: .
+    container_name: atividade2_tests
+    environment:
+      - DATABASE_URL=postgresql://postgres:postgres@db:5432/alunos_db
+    volumes:
+      - .:/app
+    # só inicia apos o banco estar saudavel e a api estar rodando
+    depends_on:
+      db:
+        condition: service_healthy
+      api:
+        condition: service_started
+    command: pytest -v
+
+volumes:
+  pgdata:
